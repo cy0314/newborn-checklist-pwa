@@ -2,7 +2,7 @@
 // 若要部署給兩支手機「免手動輸入網址」直接使用，可在這裡直接填入預設 GAS_API_URL 與 TOKEN。
 window.APP_CONFIG = {
   // 例如：'https://script.google.com/macros/s/AKfycbxxxx/exec'
-  DEFAULT_GAS_API_URL: '',
+  DEFAULT_GAS_API_URL: 'https://script.google.com/macros/s/AKfycbyQz2zZth1LRgIKvIzXhakXnL51ri9_638t68Ih13Tt8utNiSW-FiiYsLydBI-Ap9on/exec',
   // 選填：與 backend/Code.gs 中的 API_TOKEN 一致
   DEFAULT_GAS_TOKEN: '',
   // 預設日幣兌台幣匯率（可於 App 設定頁隨時修改）

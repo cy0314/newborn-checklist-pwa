@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>新生兒採買清單</title>
+  <meta name="description" content="雙人同步的新生兒採買進度清單 PWA，支援離線瀏覽、日本阿卡醬採購模式與 CSV 備份。" />
+
+  <!-- PWA & iOS Safari Full-screen Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#F28482" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="新生兒清單" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <div class="brand-group">
+          <img src="./icons/favicon.svg" alt="" class="brand-icon" />
+          <div>
+            <h1 class="app-title">新生兒採買清單</h1>
+            <button id="syncStatusBtn" class="sync-pill" type="button" aria-label="同步設定">
+              <span class="sync-dot" id="syncDot"></span>
+              <span id="syncText">本機離線模式</span>
+            </button>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="jpModeTopBtn" class="icon-btn" type="button" title="日本採購模式" aria-label="切換日本採購模式">
+            <span class="jp-flag-emoji">🇯🇵</span>
+          </button>
+          <button id="settingsBtn" class="icon-btn" type="button" title="同步與資料管理" aria-label="同步與資料管理">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Dashboard -->
+      <section class="dashboard" aria-label="採購進度總覽">
+        <div class="dash-card">
+          <div class="dash-metrics">
+            <div class="metric-block">
+              <div class="metric-label">必買完成率</div>
+              <div class="metric-value-row">
+                <span class="metric-big" id="reqPercent">0%</span>
+                <span class="metric-sub" id="reqCount">0 / 0</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fill-coral" id="reqBar" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="metric-divider"></div>
+            <div class="metric-block">
+              <div class="metric-label">P1 產前必備</div>
+              <div class="metric-value-row">
+                <span class="metric-big" id="p1Percent">0%</span>
+                <span class="metric-sub" id="p1Count">0 / 0</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fill-mint" id="p1Bar" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-spend">
+            <div class="spend-item">
+              <span class="spend-label">台幣實購</span>
+              <span class="spend-val" id="totalTwd">NT$ 0</span>
+            </div>
+            <div class="spend-item">
+              <span class="spend-label">日幣實購</span>
+              <span class="spend-val" id="totalJpy">¥ 0</span>
+            </div>
+            <div class="spend-item spend-total">
+              <span class="spend-label">預估合計 (<span id="rateLabel">0.215</span>)</span>
+              <span class="spend-val accent" id="totalCombined">NT$ 0</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <!-- Sticky Filter & Search Area -->
+    <nav class="filter-bar" aria-label="搜尋與篩選">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="searchInput" type="search" placeholder="搜尋品名、品牌、型號、ADAC、EN 716…" autocomplete="off" />
+        <button id="clearSearchBtn" class="clear-search hidden" type="button" aria-label="清除搜尋">✕</button>
+      </div>
+
+      <div class="chip-scroll" id="quickFilterRow" role="tablist" aria-label="快速篩選">
+        <button class="chip chip-quick active" data-quick="all" type="button">全部</button>
+        <button class="chip chip-quick" data-quick="required" type="button">★ 只看必買</button>
+        <button class="chip chip-quick" data-quick="p1" type="button">P1 產前必備</button>
+        <button class="chip chip-quick chip-jp" data-quick="japan" type="button">🇯🇵 日本阿卡醬/百貨可買</button>
+        <button class="chip chip-quick" data-quick="pending" type="button">未購買</button>
+      </div>
+
+      <div class="chip-scroll cat-scroll" id="categoryRow" aria-label="分類切換">
+        <button class="cat-pill active" data-cat="全部" type="button">全部分類</button>
+        <button class="cat-pill" data-cat="餵養用品" type="button">🍼 餵養用品</button>
+        <button class="cat-pill" data-cat="衣著與寢具" type="button">👶 衣著與寢具</button>
+        <button class="cat-pill" data-cat="清潔與護理" type="button">🛁 清潔與護理</button>
+        <button class="cat-pill" data-cat="外出裝備" type="button">🚗 外出裝備</button>
+        <button class="cat-pill" data-cat="居家環境" type="button">🏠 居家環境與其他</button>
+      </div>
+    </nav>
+
+    <!-- Japan Shopping Mode Banner (shown when quick filter = japan) -->
+    <section id="jpBanner" class="jp-banner hidden" aria-label="日本採購模式提示">
+      <div class="jp-banner-title">🇯🇵 日本阿卡醬 / 百貨現場採購模式</div>
+      <div class="jp-banner-desc">
+        已顯示所有日本推薦與參考品項，卡片直接展開日本推薦款與注意事項。
+        <span class="jp-tips">提醒：留意 100V 電壓/保固、嬰兒床 70×120cm 尺寸、醫療器材攜帶上限與退稅護照。</span>
+      </div>
+    </section>
+
+    <!-- Result Meta -->
+    <div class="list-meta">
+      <span id="resultCount">共 0 項</span>
+      <button id="resetFiltersBtn" class="link-btn hidden" type="button">清除篩選</button>
+    </div>
+
+    <!-- Checklist Cards -->
+    <main id="itemList" class="item-list" aria-live="polite"></main>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="empty-state hidden">
+      <div class="empty-emoji">🧸</div>
+      <div class="empty-title">找不到符合條件的物品</div>
+      <div class="empty-desc">試試看清除關鍵字，或點右下角新增自訂品項。</div>
+      <button id="emptyResetBtn" class="btn btn-secondary" type="button">顯示全部品項</button>
+    </div>
+  </div>
+
+  <!-- Floating Action Button -->
+  <button id="addItemFab" class="fab" type="button" aria-label="新增品項">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+    <span>新增</span>
+  </button>
+
+  <!-- Detail Bottom Sheet -->
+  <div id="detailOverlay" class="sheet-overlay hidden" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <div class="sheet-badges" id="detailBadges"></div>
+          <h2 id="detailTitle" class="sheet-title"></h2>
+        </div>
+        <button class="close-btn" data-close="detailOverlay" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="sheet-body" id="detailBody"></div>
+      <div class="sheet-footer">
+        <button id="detailDeleteBtn" class="btn btn-danger-ghost" type="button">刪除</button>
+        <button id="detailEditBtn" class="btn btn-primary" type="button">編輯 / 記錄價格</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Form Bottom Sheet -->
+  <div id="formOverlay" class="sheet-overlay hidden" aria-hidden="true">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="formTitle" class="sheet-title">新增品項</h2>
+        <button class="close-btn" data-close="formOverlay" type="button" aria-label="關閉">✕</button>
+      </div>
+      <form id="itemForm" class="sheet-body form-grid">
+        <input type="hidden" id="fieldId" />
+
+        <div class="form-group">
+          <label for="fieldName">物品名稱 <span class="req">*</span></label>
+          <input id="fieldName" type="text" required placeholder="例如：奶瓶（120～160ml）" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="fieldCategory">分類</label>
+            <select id="fieldCategory">
+              <option value="餵養用品">餵養用品</option>
+              <option value="衣著與寢具">衣著與寢具</option>
+              <option value="清潔與護理">清潔與護理</option>
+              <option value="外出裝備">外出裝備</option>
+              <option value="居家環境">居家環境與其他</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fieldQty">建議數量</label>
+            <input id="fieldQty" type="text" placeholder="例如：1 組 / 4～6 支" />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="fieldRequired">必買/選購</label>
+            <select id="fieldRequired">
+              <option value="必買">★ 必買</option>
+              <option value="選購">選購</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fieldPriority">優先順序</label>
+            <select id="fieldPriority">
+              <option value="P1">P1 產前必備</option>
+              <option value="P2">P2 滿月前備齊</option>
+              <option value="P3">P3 有需求再買</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fieldStatus">採購狀態</label>
+            <select id="fieldStatus">
+              <option value="未購買">未購買</option>
+              <option value="考慮中">考慮中</option>
+              <option value="已購買">已購買</option>
+              <option value="恩典牌或免買">恩典牌或免買</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="fieldPrice">實購金額</label>
+            <input id="fieldPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="選填，例如 1280" />
+          </div>
+          <div class="form-group">
+            <label for="fieldCurrency">幣別</label>
+            <select id="fieldCurrency">
+              <option value="TWD">TWD 台幣 (NT$)</option>
+              <option value="JPY">JPY 日幣 (¥)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldLocation">預計 / 實際購買地點</label>
+          <input id="fieldLocation" type="text" list="locationSuggestions" placeholder="例如：日本阿卡醬、台灣婦幼展、網購" />
+          <datalist id="locationSuggestions">
+            <option value="台灣實體門市"></option>
+            <option value="台灣網購"></option>
+            <option value="婦幼展"></option>
+            <option value="日本阿卡醬 (Akachan Honpo)"></option>
+            <option value="日本百貨公司"></option>
+            <option value="日本藥妝店"></option>
+            <option value="親友恩典牌"></option>
+          </datalist>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldNotes">個人備註（色號、尺寸、預約編號、誰負責買）</label>
+          <textarea id="fieldNotes" rows="2" placeholder="例如：奶茶色、老公負責買、預約單號 #1234"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input id="fieldJapanAvail" type="checkbox" />
+            <span>適合日本阿卡醬 / 日本百貨採購</span>
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldJapanModels">日本推薦品牌與注意事項</label>
+          <textarea id="fieldJapanModels" rows="2" placeholder="含電壓 100V、保固、退稅等提醒"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldBrands">常見品牌（國家）與代表型號</label>
+          <textarea id="fieldBrands" rows="2" placeholder="例如：Pigeon 貝親（日本）母乳實感三代"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldCriteria">選購重點與國際檢驗 / 評比標準</label>
+          <textarea id="fieldCriteria" rows="3" placeholder="例如：ADAC 評分、ECE R129 / i-Size、CNS 11497、EN 716、IHDI"></textarea>
+        </div>
+      </form>
+      <div class="sheet-footer">
+        <button class="btn btn-secondary" data-close="formOverlay" type="button">取消</button>
+        <button id="saveItemBtn" class="btn btn-primary" type="submit" form="itemForm">儲存品項</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings / Sync / Backup Sheet -->
+  <div id="settingsOverlay" class="sheet-overlay hidden" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="settingsTitle" class="sheet-title">雙人同步與資料備份</h2>
+        <button class="close-btn" data-close="settingsOverlay" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="settings-section">
+          <h3 class="settings-h3">1. Google Sheets 雙人同步設定</h3>
+          <p class="settings-help">
+            貼上部署後的 Google Apps Script Web App 網址（詳見 <code>README.md</code>），兩支手機填入相同網址即可即時同步。
+          </p>
+          <div class="form-group">
+            <label for="gasUrlInput">Google Apps Script API URL</label>
+            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="form-group">
+            <label for="gasTokenInput">選填存取密碼（Token，須與 Code.gs 一致）</label>
+            <input id="gasTokenInput" type="text" placeholder="選填，留空表示不驗證" />
+          </div>
+          <div class="btn-row">
+            <button id="saveSyncConfigBtn" class="btn btn-primary" type="button">儲存並連線同步</button>
+            <button id="manualSyncBtn" class="btn btn-secondary" type="button">立即同步</button>
+          </div>
+          <div class="sync-meta" id="syncMetaInfo">目前使用本機離線儲存（localStorage）。</div>
+        </div>
+
+        <div class="settings-section">
+          <h3 class="settings-h3">2. 匯率設定（JPY → TWD）</h3>
+          <div class="form-row-2 align-end">
+            <div class="form-group">
+              <label for="jpyRateInput">1 JPY 折合 TWD</label>
+              <input id="jpyRateInput" type="number" step="0.001" min="0.01" max="2" placeholder="0.215" />
+            </div>
+            <button id="saveRateBtn" class="btn btn-secondary" type="button">更新匯率</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3 class="settings-h3">3. CSV 匯入 / 匯出備份</h3>
+          <div class="btn-row">
+            <button id="exportCsvBtn" class="btn btn-secondary" type="button">匯出 CSV 備份</button>
+            <label class="btn btn-secondary file-label">
+              匯入 CSV
+              <input id="importCsvInput" type="file" accept=".csv,text/csv" hidden />
+            </label>
+          </div>
+          <p class="settings-help">
+            匯出檔案含 UTF-8 BOM，Excel 開啟不亂碼。匯入時會依 <code>id</code> 或品名更新／合併現有資料。
+          </p>
+        </div>
+
+        <div class="settings-section danger-zone">
+          <h3 class="settings-h3">4. 重設初始清單</h3>
+          <p class="settings-help">若想恢復原本 41 項預設新生兒採買清單，可點下方按鈕。</p>
+          <button id="resetDefaultBtn" class="btn btn-danger-ghost" type="button">恢復預設 41 項資料</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Scripts (ordered, zero build step) -->
+  <script src="./js/config.js"></script>
+  <script src="./js/data.js"></script>
+  <script src="./js/csv.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
